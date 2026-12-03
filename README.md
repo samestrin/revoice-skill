@@ -10,6 +10,8 @@ A Claude Code skill that rewrites text so it sounds like you wrote it, not an AI
 
 Getting started is three steps: install the skill, save your API key, and run `/revoice --build`. Claude then walks you through building your voice profile.
 
+The story behind it: [Claude Code now writes like me, thanks to my pre-AI email](https://dev.to/samestrin/claude-code-now-writes-like-me-thanks-to-my-pre-ai-email-3e1k) (DEV).
+
 ## How it works
 
 1. You point the build at your writing: an email export (MBOX), a folder of your own writing, or a folder of brand documents.
