@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `check/check-tells.py`, a fourth check on every rewrite. It lists a phrase of 3 to 6 words the rewrite uses 3 or more times, a sentence opener such as "That being said," used twice, and a stock blog intro ("In this post I'll cover") or closing line ("If you try it, I'd love to hear"), each only when the rewrite has it more often than the input. Names, versions and dates (any word with a digit), phrases of small words only, frontmatter, code, URLs and links are skipped. A second-opinion read of a revoiced blog post found these tells, which no voice file lists, so `check-do-not.py` could not see them. `SKILL.md` Step 4 runs it with the other checks.
+- `SKILL.md` Step 4: keep the input's technical terms. A plain-words paraphrase of one ("subtitles made by people" for "human subtitles", "on its own" for "automatically") reads as an AI rewrite.
+
 ## [0.3.3] - 2026-11-23
 
 ### Fixed

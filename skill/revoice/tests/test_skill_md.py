@@ -505,7 +505,7 @@ class CommandNameTest(unittest.TestCase):
         self.assertRegex(frontmatter(), r"(?m)^name: revoice$")
 
 
-CHECK_SCRIPTS = ("check-facts.py", "check-do-not.py", "check-format.py")
+CHECK_SCRIPTS = ("check-facts.py", "check-do-not.py", "check-format.py", "check-tells.py")
 CHECK_FILES_DIR = "~/.config/revoice/check"
 
 
@@ -518,11 +518,12 @@ def rewrite_check_block() -> str:
 
 
 class RewriteCheckTest(unittest.TestCase):
-    """Step 4 runs the three rewrite checks in code (Epic 18 T5), after the
+    """Step 4 runs the four rewrite checks in code (Epic 18 T5, check-tells.py
+    added after a second-opinion read found repeats and blog scaffolding), after the
     final grammar pass: fix what the lines list, run once more, and report
     leftovers or a broken check under Notes without stopping."""
 
-    def test_step_4_names_all_three_scripts_under_the_skill_dir(self):
+    def test_step_4_names_all_four_scripts_under_the_skill_dir(self):
         block = rewrite_check_block()
         for script in CHECK_SCRIPTS:
             with self.subTest(script=script):
@@ -564,6 +565,9 @@ class RewriteCheckTest(unittest.TestCase):
         self.assertIn("--rewrite", do_not)
         fmt = re.search(r"check-format\.py\"[^`]*", block).group(0)
         self.assertIn("--rewrite", fmt)
+        tells = re.search(r"check-tells\.py\"[^`]*", block).group(0)
+        self.assertIn("--original", tells)
+        self.assertIn("--rewrite", tells)
 
     def test_windows_uses_python_as_step_6_says(self):
         block = rewrite_check_block()
@@ -577,6 +581,9 @@ class RewriteCheckTest(unittest.TestCase):
         self.assertRegex(block, r"remove an `ADDED`")
         self.assertRegex(block, r"replace a `BANNED` phrase")
         self.assertRegex(block, r"join wrapped lines")
+        self.assertRegex(block, r"`REPEATED` phrase or `REPEATED-OPENER`")
+        self.assertRegex(block, r"never by swapping a term from the input")
+        self.assertRegex(block, r"cut a `TEMPLATE-INTRO` or `TEMPLATE-CLOSER` line")
         self.assertIn("once more", block)
 
     def test_leftover_lines_go_under_notes_three_bullets_max(self):
@@ -590,6 +597,22 @@ class RewriteCheckTest(unittest.TestCase):
         self.assertRegex(block, r"name the script and (its|the) error under \"Notes\"")
         self.assertIn("skip that check and go on", block)
         self.assertRegex(block, r"[Dd]o not stop")
+
+
+class KeepInputTermsTest(unittest.TestCase):
+    """Step 4 keeps the input's technical terms: plain-words paraphrases of
+    them ("subtitles made by people" for "human subtitles") read as AI."""
+
+    def test_rule_is_in_step_4_before_the_template(self):
+        step = skill_step(4)
+        self.assertIn("**Keep the input's terms.**", step)
+        self.assertLess(step.index("Keep the input's terms"),
+                        step.index("Rewrite first, then fill the template"))
+
+    def test_rule_names_the_swap_it_forbids(self):
+        step = skill_step(4)
+        self.assertIn("Do not swap it for a plain-words paraphrase", step)
+        self.assertIn('"human subtitles" does not become "subtitles made by people"', step)
 
 
 if __name__ == "__main__":
