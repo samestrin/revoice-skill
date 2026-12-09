@@ -397,9 +397,10 @@ class TestReadmeDocumentHelpers(unittest.TestCase):
 
 
 class TestReadmeChecksOnEveryRewrite(unittest.TestCase):
-    """Epic 18: the README names the four checks and what they do not catch."""
+    """Epic 18: the README names the five checks and what they do not catch."""
 
-    SCRIPTS = ("check-facts.py", "check-do-not.py", "check-format.py", "check-voice.py")
+    SCRIPTS = ("check-facts.py", "check-do-not.py", "check-format.py", "check-tells.py",
+               "check-voice.py")
     CHECK_DIR = README.parent / "skill" / "revoice" / "check"
 
     @classmethod
@@ -414,7 +415,7 @@ class TestReadmeChecksOnEveryRewrite(unittest.TestCase):
         self.assertLess(self.text.index("\n## Use the skill\n"), self.start)
         self.assertLess(self.start, self.text.index("\n## Running the steps by hand\n"))
 
-    def test_names_the_four_checks(self):
+    def test_names_the_five_checks(self):
         for name in self.SCRIPTS:
             self.assertIn(name, self.section)
 
