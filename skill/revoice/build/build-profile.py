@@ -27,7 +27,9 @@ number of documents counted from the index's "source" column. --from records
 email sender addresses and is only accepted for email builds.
 
 Without a reference set the baseline is the author's own mean, so it has
-nothing to compare with; the build prints one line saying so.
+nothing to compare with, and the API cannot score texts against it
+(compare-profiles and voice-match mark every result invalid); the build
+prints one line saying so.
 
 Each text sent costs 1 credit, so a build costs
   1 + kept samples + reference texts + min(kept samples, 100)
@@ -172,7 +174,9 @@ def body(path: Path) -> str:
 
 def ranked_files(samples: Path, source_type: str = "email") -> list[str]:
     """Kept sample files, best first. For writing and brand with a "source"
-    column, one from each document in turn (documents in sorted order)."""
+    column, one from each document in turn, the best passage first within
+    each turn (score, then words, then file name), so the top samples are not
+    the documents that come first by name."""
     with open(samples / "index.csv", newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     if rows and "verdict" in rows[0]:
@@ -184,14 +188,18 @@ def ranked_files(samples: Path, source_type: str = "email") -> list[str]:
         except ValueError:
             return 0.0
 
-    rows.sort(key=lambda r: (score(r), int(r.get("words") or 0)), reverse=True)
+    def rank(r: dict) -> tuple:
+        return (-score(r), -int(r.get("words") or 0), r["file"])
+
+    rows.sort(key=rank)
     if source_type == "email" or not rows or "source" not in rows[0]:
         return [r["file"] for r in rows]
     by_source: dict[str, list[dict]] = {}
     for r in rows:
         by_source.setdefault(r["source"], []).append(r)
-    lists = [by_source[s] for s in sorted(by_source)]
-    return [l[i]["file"] for i in range(max(map(len, lists))) for l in lists if i < len(l)]
+    lists = list(by_source.values())
+    return [r["file"] for i in range(max(map(len, lists)))
+            for r in sorted((l[i] for l in lists if i < len(l)), key=rank)]
 
 
 def documents(n: int) -> str:
@@ -260,8 +268,10 @@ def main() -> None:
     cost = build_cost(len(texts), len(reference))
     print(f"this build costs {cost} credits ({len(texts)} samples, {len(reference)} reference texts)")
     if not reference:
-        print("note: no reference set, so the baseline is the author's own mean and "
-              "the voice file's Stats reference has nothing to compare")
+        print("note: no reference set, so the baseline is the author's own mean: "
+              "the voice file's Stats reference has nothing to compare, and "
+              "/analyze/compare-profiles and /analyze/voice-match will mark every "
+              "result valid: false with this baseline")
 
     reply, balance = post_with_balance(api, "/analyze/voice-profile",
                                        {"texts": ["\n\n".join(texts[: args.top])]}, key)

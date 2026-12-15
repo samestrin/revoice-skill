@@ -629,8 +629,9 @@ class BuildProfileTest(unittest.TestCase):
                 source = {r["file"]: r["source"] for r in rows}
                 counts = {s: sum(source[f] == s for f in top) for s in self.PROSE}
                 self.assertEqual(counts, dict.fromkeys(self.PROSE, 5))
-                # one from each document in turn, documents in sorted order
-                order = sorted(self.PROSE)
+                # one from each document in turn, best passage first in each
+                # turn (here the longest: d0's, then d1's, then d2's)
+                order = list(self.PROSE)
                 self.assertEqual([source[f] for f in top], order * 5)
                 body = api.calls("/analyze/voice-profile")[0]["body"]["texts"][0]
                 self.assertEqual(body, "\n\n".join(bp.body(self.samples / f) for f in top))
@@ -657,6 +658,16 @@ class BuildProfileTest(unittest.TestCase):
         self.assertEqual(self.voice_profile_files(),
                          ["a_long_high.md", "b_one.md", "a_short_high.md", "a_long_low.md"])
 
+    def test_more_documents_than_top_takes_the_best_not_the_first_by_name(self):
+        # The real run: 35 stories, source names from four sites; with the
+        # documents in name order the 15 came from the two sites first in the
+        # alphabet. In each turn the best passage goes first instead.
+        rows = [{"file": f"s{i:02d}.md", "words": 100 + 10 * i, "verdict": "KEEP", "score": 5,
+                 "source": f"{chr(97 + i)}-story", "text": f"Story {i}."} for i in range(20)]
+        write_samples(self.samples, rows)
+        self.build("--source-type", "brand", "--top", "15", senders=())
+        self.assertEqual(self.voice_profile_files(), [f"s{i:02d}.md" for i in range(19, 4, -1)])
+
     def test_document_build_without_a_source_column_keeps_todays_order(self):
         self.reviewed_samples()  # no source column
         self.build("--source-type", "writing", senders=())
@@ -680,6 +691,10 @@ class BuildProfileTest(unittest.TestCase):
         self.assertEqual(len(line), 1)
         self.assertIn("baseline", line[0])
         self.assertIn("Stats reference", line[0])
+        # The comparison block cannot score texts without other writers: the
+        # API marks every voice-match result valid: false.
+        self.assertIn("voice-match", line[0])
+        self.assertIn("valid: false", line[0])
 
     def test_email_build_without_reference_says_so_and_with_one_does_not(self):
         self.reviewed_samples()

@@ -299,6 +299,8 @@ Claude fixes only what the lines list and runs the checks once more. A line stil
 
 The helpers are in `skill/revoice/build/` and each has `--help`. For email the order is `mbox-filter-before.py`, `extract-samples.py` (again with `--others` for the reference set), `review-samples.py` (runs locally, no network or API key), then `build-profile.py`. For documents it is `extract-documents.py`, `review-samples.py --mode writing|brand`, then `build-profile.py --source-type writing|brand`. `skill/revoice/build.md` describes each step and the voice file format.
 
+A profile's `comparison` block can score drafts with the API's `/analyze/voice-match` only when the profile was built with a reference set (texts by other writers). Without one, the baseline is your own mean, so every result comes back `valid: false`; the build prints a note saying so.
+
 The checks are in `skill/revoice/check/`, each with `--help` and no network call: `check-facts.py --original <file> --rewrite <file>`, `check-do-not.py --voice <voice file> --rewrite <file>`, `check-format.py --rewrite <file>`, `check-tells.py --original <file> --rewrite <file>`, and `check-voice.py --voice <voice file>`. Each prints one line per problem and exits 0 when it finds nothing, 1 when it lists a problem and 2 for bad arguments or an unreadable file. `SKILL.md` Step 4 and `build.md` phase 6 say when Claude runs them.
 
 ## Optional: SilverBullet

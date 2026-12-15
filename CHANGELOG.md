@@ -10,6 +10,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `check/check-tells.py`, a fourth check on every rewrite. It lists a phrase of 3 to 6 words the rewrite uses 3 or more times, a sentence opener such as "That being said," used twice, and a stock blog intro ("In this post I'll cover") or closing line ("If you try it, I'd love to hear"), each only when the rewrite has it more often than the input. Names, versions and dates (any word with a digit), phrases of small words only, frontmatter, code, URLs and links are skipped. A second-opinion read of a revoiced blog post found these tells, which no voice file lists, so `check-do-not.py` could not see them. `SKILL.md` Step 4 runs it with the other checks.
 - `SKILL.md` Step 4: keep the input's technical terms. A plain-words paraphrase of one ("subtitles made by people" for "human subtitles", "on its own" for "automatically") reads as an AI rewrite.
 
+### Fixed
+
+- `extract-documents.py`: pages of one website no longer merge into one document because they share a list of headlines. A passage copied by 2 or more other pages on the same host is site chrome: its copies are still dropped, but they no longer join pages. Before, 8 SecurityWeek stories read with `--urls` came out as "1 distinct", and every row's `source` was one story's URL. Copies across different hosts or in local files join as before.
+- `build-profile.py`: for writing and brand builds, each turn across documents now puts the best passage first (score, then words, then file name) instead of taking documents in name order. With more documents than `--top`, the 15 passages behind the voice profile came from the documents first in the alphabet.
+
+### Changed
+
+- `build-profile.py`: without a reference set, the build's note now also says that `/analyze/compare-profiles` and `/analyze/voice-match` mark every result `valid: false` with the profile's baseline (it is the author's own mean). The profile JSON is unchanged.
+
 ## [0.3.3] - 2026-11-23
 
 ### Fixed

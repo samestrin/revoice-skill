@@ -821,6 +821,13 @@ def _order(c: dict):
     return (-c["words"], c["key"], c["source"], c["title"], c["date"] or "", c["n"])
 
 
+def _host(source: str) -> str:
+    """The host of a URL source, or "" for a local file."""
+    if not source.startswith(("http://", "https://")):
+        return ""
+    return urllib.parse.urlsplit(source).hostname or ""
+
+
 def _held(grams: set, index: dict, kept: list[dict], c: dict) -> str | None:
     """The other source whose kept passages hold most of these 5-grams, if
     that is DUPLICATE_SHARE of them: one shared phrase is not one document."""
@@ -838,23 +845,39 @@ def dedupe(items: list[dict]) -> tuple[list[dict], int, list[tuple[str, str]]]:
     DUPLICATE_SHARE of its 5-grams among all the other kept passages (one that
     straddles two shorter ones). Also returns the pairs (source, other source)
     for each dropped passage with DUPLICATE_SHARE of its 5-grams in the kept
-    passages of one other source."""
+    passages of one other source.
+
+    A kept passage from a web page, copied by passages of REPEAT_MIN_DOCS - 1
+    or more other pages on the same host, is site chrome (a list of
+    headlines a site repeats on every page), not one document: its copies
+    are still dropped, but they join no sources. Copies on other hosts or in
+    local files are joined as before."""
     items = sorted(items, key=_order)
     index: dict[tuple, list[int]] = collections.defaultdict(list)
     kept_grams: list[set] = []
-    kept, links = [], []
+    kept, drops = [], []
     for c in items:
         grams = _grams(c["text"])
         hits = collections.Counter(k for g in grams for k in index.get(g, ()))
-        if (any(h / max(1, min(len(grams), len(kept_grams[k]))) >= DUPLICATE_SHARE
-                for k, h in hits.items())
-                or sum(g in index for g in grams) / max(1, len(grams)) >= DUPLICATE_SHARE):
-            links.append((c["source"], _held(grams, index, kept, c)))
+        copied = [k for k, h in hits.items()
+                  if h / max(1, min(len(grams), len(kept_grams[k]))) >= DUPLICATE_SHARE]
+        if copied or sum(g in index for g in grams) / max(1, len(grams)) >= DUPLICATE_SHARE:
+            drops.append((c, set(copied), _held(grams, index, kept, c)))
             continue
         for g in grams:
             index[g].append(len(kept_grams))
         kept_grams.append(grams)
         kept.append(c)
+
+    copied_by: dict[int, set] = collections.defaultdict(set)
+    for c, copied, _ in drops:
+        for k in copied:
+            if c["source"] != kept[k]["source"]:
+                copied_by[k].add(c["source"])
+    chrome = {k for k, sources in copied_by.items()
+              if _host(kept[k]["source"])
+              and sum(_host(s) == _host(kept[k]["source"]) for s in sources) >= REPEAT_MIN_DOCS - 1}
+    links = [(c["source"], held) for c, copied, held in drops if not copied & chrome]
 
     copies = collections.Counter(g for grams in kept_grams for g in grams)
     for k, (c, grams) in enumerate(zip(kept, kept_grams)):
