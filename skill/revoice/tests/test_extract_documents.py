@@ -1166,6 +1166,36 @@ class OneDocumentTest(PassageBase):
         self.assertRegex(run.stdout, r"duplicate\s*: 1")
         self.assertIn("read 2 documents, wrote", run.stdout)
 
+    def sidebar_pages(self, hosts: list[str]) -> Path:
+        """One page per host: its own article, the same list of headlines,
+        then its own author line. The list neither opens nor closes a page,
+        so it is not removed as a repeated line."""
+        sidebar = "".join(f"<p>{prose(200, 'sidebar')[i:i + 400]}</p>" for i in range(0, 2000, 400))
+        pages = {}
+        for i, host in enumerate(hosts):
+            tag = f"page{i}"
+            pages[f"https://{host}/{tag}"] = (f"<title>Story {i}</title><p>{prose(350, tag)}</p>"
+                                              f"{sidebar}<p>{prose(60, tag + 'tail')}</p>").encode()
+        self.opener.side_effect = lambda req, timeout: FakeResponse(pages[req.full_url], req.full_url)
+        path = self.tmp / "urls.txt"
+        path.write_text("\n".join(pages) + "\n", encoding="utf-8")
+        return path
+
+    def test_a_sidebar_on_three_pages_of_one_site_does_not_merge_them(self):
+        # The real run: 8 SecurityWeek stories came out as "1 distinct", every
+        # row named by one story's URL, because each page's copy of the site's
+        # headline list linked it to the first page's.
+        hosts = ["news.example"] * 4
+        run = self.run_script("--urls", self.sidebar_pages(hosts))
+        self.assertEqual(len({r["source"] for r in run.rows}), 4, run.rows)
+        self.assertIn("read 4 documents, wrote", run.stdout)
+
+    def test_a_passage_shared_by_three_sites_still_joins_them(self):
+        # The same passage on three different sites is a copied article, not
+        # one site's chrome: the old rule still applies.
+        run = self.run_script("--urls", self.sidebar_pages(["a.example", "b.example", "c.example"]))
+        self.assertIn("read 3 documents (1 distinct), wrote", run.stdout)
+
     def copies(self, phrase: str, run: Run) -> int:
         """How many samples hold phrase (apostrophes folded: the DOCX copy curls them)."""
         return sum(phrase in s.replace("’", "'") for s in self.samples(run))
